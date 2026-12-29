@@ -22,6 +22,25 @@ st.cache_resource.clear()
 st.write("Typ klucza:", type(private_key_der))
 st.write("Czy klucz jest bytes:", isinstance(private_key_der, bytes))
 
+config = st.secrets["connections"]["snowflake"]
+
+st.write("Parametry konfiguracji:", list(config.keys()))
+
+st.write(
+    "Czy private_key jest w secrets:",
+    "private_key" in config
+)
+
+st.write(
+    "Czy private_key_passphrase jest w secrets:",
+    "private_key_passphrase" in config
+)
+
+st.write(
+    "Typ DER:",
+    type(private_key_der).__name__
+)
+
 try:
     conn = st.connection(
         "snowflake",
