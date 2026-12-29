@@ -1,58 +1,63 @@
-
+# Import python packages
 import streamlit as st
-import snowflake.connector
+from snowflake.snowpark.functions import col
 from cryptography.hazmat.primitives import serialization
 
-st.title("Snowflake Connection Test")
+# Odczyt zaszyfrowanego klucza prywatnego
+private_key = serialization.load_pem_private_key(
+    st.secrets["connections"]["snowflake"]["private_key"].encode(),
+    password=st.secrets["connections"]["snowflake"]["private_key_passphrase"].encode()
+)
 
-try:
-    # 1. Odczyt i odszyfrowanie klucza prywatnego
-    private_key = serialization.load_pem_private_key(
-        st.secrets["connections"]["snowflake"]["private_key"].encode("utf-8"),
-        password=st.secrets["connections"]["snowflake"]["private_key_passphrase"].encode("utf-8")
-    )
+# Konwersja klucza do formatu DER
+private_key_der = private_key.private_bytes(
+    encoding=serialization.Encoding.DER,
+    format=serialization.PrivateFormat.PKCS8,
+    encryption_algorithm=serialization.NoEncryption()
+)
 
-    st.success("1. Klucz prywatny został odszyfrowany.")
+# Połączenie ze Snowflake
+conn = st.connection(
+    "snowflake",
+    private_key=private_key_der
+)
 
-    # 2. Konwersja do DER
-    private_key_der = private_key.private_bytes(
-        encoding=serialization.Encoding.DER,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption()
-    )
+session = conn.session()
 
-    st.success("2. Konwersja klucza zakończona.")
+# Write directly to the app
+st.title(f":cup_with_straw: Customize Your Smoothie :cup_with_straw: ")
+st.write(
+  """Chose the fruits you want in your custom Smoothie!
+  """)
 
-    # 3. Bezpośrednie połączenie ze Snowflake
-    conn = snowflake.connector.connect(
-        account=st.secrets["connections"]["snowflake"]["account"],
-        user=st.secrets["connections"]["snowflake"]["user"],
-        private_key=private_key_der,
-        warehouse=st.secrets["connections"]["snowflake"]["warehouse"],
-        database=st.secrets["connections"]["snowflake"]["database"],
-        schema=st.secrets["connections"]["snowflake"]["schema"],
-        role=st.secrets["connections"]["snowflake"]["role"]
-    )
+name_on_order = st.text_input('Name on Smoothie:')
+st.write('The name on your Smootkie will be:', name_on_order)
 
-    st.success("3. Połączenie ze Snowflake działa.")
+my_dataframe = session.table("smoothies.public.fruit_options").select(col('FRUIT_NAME'))
+#st.dataframe(data=my_dataframe, use_container_width=True)
 
-    # 4. Test zapytania
-    cursor = conn.cursor()
+ingredients_list = st.multiselect(
+    'Choose up to 5 ingredients:'
+    , my_dataframe
+    , max_selections=5
+)
 
-    cursor.execute("""
-        SELECT CURRENT_USER(), CURRENT_ROLE(), CURRENT_WAREHOUSE()
-    """)
+if ingredients_list:
+    ingredients_string = ''
 
-    result = cursor.fetchone()
+    for fruit_chosen in ingredients_list:
+        ingredients_string += fruit_chosen + " "
+        
+    #st.text(ingredients_string)
 
-    st.success("4. Zapytanie SQL wykonane poprawnie.")
-    st.write("Użytkownik:", result[0])
-    st.write("Rola:", result[1])
-    st.write("Warehouse:", result[2])
+    
+    my_insert_stmt = """ insert into smoothies.public.orders(ingredients, name_on_order)
+                    values ('""" + ingredients_string + """','"""+name_on_order + """')"""
 
-    cursor.close()
-    conn.close()
+    #st.text(my_insert_stmt)
+    time_to_insert = st.button('Submit Order')
 
-except Exception as e:
-    st.error(f"Błąd: {type(e).__name__}")
-    st.error(str(e))
+    if time_to_insert:
+        session.sql(my_insert_stmt).collect()
+
+        st.success('Your Smoothie is ordered, '+name_on_order + '!', icon="✅")
