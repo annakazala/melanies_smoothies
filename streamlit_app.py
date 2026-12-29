@@ -16,6 +16,10 @@ private_key_der = private_key.private_bytes(
     encryption_algorithm=serialization.NoEncryption()
 )
 
+st.write("Typ private_key_der:", type(private_key_der))
+st.write("Czy bytes:", isinstance(private_key_der, bytes))
+st.write("Długość:", len(private_key_der))
+
 # Połączenie ze Snowflake
 conn = st.connection(
     "snowflake",
