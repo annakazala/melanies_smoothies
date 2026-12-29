@@ -33,16 +33,16 @@ try:
     schema=st.secrets["connections"]["snowflake"]["schema"],
     role=st.secrets["connections"]["snowflake"]["role"]
 )
-    st.success("Obiekt połączenia utworzony")
+    #st.success("Obiekt połączenia utworzony")
 
     session = conn.session()
-    st.success("Sesja Snowflake utworzona")
+    #st.success("Sesja Snowflake utworzona")
 
     result = session.sql(
         "SELECT CURRENT_USER(), CURRENT_ROLE()"
     ).collect()
 
-    st.write(result)
+    #st.write(result)
 
 except Exception as e:
     st.error(f"{type(e).__name__}: {e}")
