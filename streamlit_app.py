@@ -1,6 +1,28 @@
 # Import python packages
 import streamlit as st
 from snowflake.snowpark.functions import col
+from cryptography.hazmat.primitives import serialization
+
+# Odczyt zaszyfrowanego klucza prywatnego
+private_key = serialization.load_pem_private_key(
+    st.secrets["connections"]["snowflake"]["private_key"].encode(),
+    password=st.secrets["connections"]["snowflake"]["private_key_passphrase"].encode()
+)
+
+# Konwersja klucza do formatu DER
+private_key_der = private_key.private_bytes(
+    encoding=serialization.Encoding.DER,
+    format=serialization.PrivateFormat.PKCS8,
+    encryption_algorithm=serialization.NoEncryption()
+)
+
+# Połączenie ze Snowflake
+conn = st.connection(
+    "snowflake",
+    private_key=private_key_der
+)
+
+session = conn.session()
 
 # Write directly to the app
 st.title(f":cup_with_straw: Customize Your Smoothie :cup_with_straw: ")
@@ -11,8 +33,6 @@ st.write(
 name_on_order = st.text_input('Name on Smoothie:')
 st.write('The name on your Smootkie will be:', name_on_order)
 
-cnx = st.connection("snowflake")
-session = cnx.session()
 my_dataframe = session.table("smoothies.public.fruit_options").select(col('FRUIT_NAME'))
 #st.dataframe(data=my_dataframe, use_container_width=True)
 
