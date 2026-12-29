@@ -1,72 +1,43 @@
 import streamlit as st
-from snowflake.snowpark.functions import col
 from cryptography.hazmat.primitives import serialization
 
-# Odczyt zaszyfrowanego klucza prywatnego
-private_key = serialization.load_pem_private_key(
-    st.secrets["connections"]["snowflake"]["private_key"].encode(),
-    password=st.secrets["connections"]["snowflake"]["private_key_passphrase"].encode()
-)
+st.title("Snowflake Connection Test")
 
-# Konwersja klucza do formatu DER
-private_key_der = private_key.private_bytes(
-    encoding=serialization.Encoding.DER,
-    format=serialization.PrivateFormat.PKCS8,
-    encryption_algorithm=serialization.NoEncryption()
-)
+try:
+    # Odczyt klucza prywatnego
+    private_key = serialization.load_pem_private_key(
+        st.secrets["connections"]["snowflake"]["private_key"].encode(),
+        password=st.secrets["connections"]["snowflake"]["private_key_passphrase"].encode()
+    )
 
-# Połączenie ze Snowflake
-conn = st.connection(
-    "snowflake",
-    private_key=private_key_der
-)
+    st.success("1. Klucz prywatny został odszyfrowany.")
 
-session = conn.session()
+    # Konwersja klucza
+    private_key_der = private_key.private_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption()
+    )
 
-# Interfejs aplikacji
-st.title(":cup_with_straw: Customize Your Smoothie :cup_with_straw:")
+    st.success("2. Konwersja klucza zakończona.")
 
-st.write("Choose the fruits you want in your custom Smoothie!")
+    # Połączenie
+    conn = st.connection(
+        "snowflake",
+        private_key=private_key_der
+    )
 
-name_on_order = st.text_input("Name on Smoothie:")
+    session = conn.session()
 
-st.write("The name on your Smoothie will be:", name_on_order)
+    st.success("3. Połączenie ze Snowflake działa.")
 
-# Pobranie listy owoców
-my_dataframe = (
-    session.table("SMOOTHIES.PUBLIC.FRUIT_OPTIONS")
-    .select(col("FRUIT_NAME"))
-    .to_pandas()
-)
+    # Test zapytania
+    result = session.sql(
+        "SELECT CURRENT_USER(), CURRENT_ROLE()"
+    ).collect()
 
-ingredients_list = st.multiselect(
-    "Choose up to 5 ingredients:",
-    my_dataframe["FRUIT_NAME"].tolist(),
-    max_selections=5
-)
+    st.success("4. Zapytanie SQL wykonane poprawnie.")
 
-# Składanie zamówienia
-if ingredients_list:
-
-    ingredients_string = " ".join(ingredients_list)
-
-    time_to_insert = st.button("Submit Order")
-
-    if time_to_insert:
-
-        if not name_on_order.strip():
-            st.warning("Please enter your name.")
-        else:
-            session.sql(
-                """
-                INSERT INTO SMOOTHIES.PUBLIC.ORDERS
-                (INGREDIENTS, NAME_ON_ORDER)
-                VALUES (?, ?)
-                """,
-                params=[ingredients_string, name_on_order]
-            ).collect()
-
-            st.success(
-                "Your Smoothie is ordered, " + name_on_order + "!",
-                icon="✅"
-            )
+except Exception as e:
+    st.error(f"Błąd: {type(e).__name__}")
+    st.error(str(e))
