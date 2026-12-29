@@ -1,65 +1,7 @@
-# Import python packages
-import streamlit as st
-from snowflake.snowpark.functions import col
-from cryptography.hazmat.primitives import serialization
+import streamlit
+import snowflake.connector
+import snowflake.snowpark
 
-# Odczyt zaszyfrowanego klucza prywatnego
-private_key = serialization.load_pem_private_key(
-    st.secrets["connections"]["snowflake"]["private_key"].encode(),
-    password=st.secrets["connections"]["snowflake"]["private_key_passphrase"].encode()
-)
-
-# Konwersja klucza do formatu DER
-private_key_der = private_key.private_bytes(
-    encoding=serialization.Encoding.DER,
-    format=serialization.PrivateFormat.PKCS8,
-    encryption_algorithm=serialization.NoEncryption()
-)
-
-st.cache_resource.clear()
-
-# Połączenie ze Snowflake
-conn = st.connection(
-    "snowflake",
-    private_key=private_key_der
-)
-
-session = conn.session()
-
-# Write directly to the app
-st.title(f":cup_with_straw: Customize Your Smoothie :cup_with_straw: ")
-st.write(
-  """Chose the fruits you want in your custom Smoothie!
-  """)
-
-name_on_order = st.text_input('Name on Smoothie:')
-st.write('The name on your Smootkie will be:', name_on_order)
-
-my_dataframe = session.table("smoothies.public.fruit_options").select(col('FRUIT_NAME'))
-#st.dataframe(data=my_dataframe, use_container_width=True)
-
-ingredients_list = st.multiselect(
-    'Choose up to 5 ingredients:'
-    , my_dataframe
-    , max_selections=5
-)
-
-if ingredients_list:
-    ingredients_string = ''
-
-    for fruit_chosen in ingredients_list:
-        ingredients_string += fruit_chosen + " "
-        
-    #st.text(ingredients_string)
-
-    
-    my_insert_stmt = """ insert into smoothies.public.orders(ingredients, name_on_order)
-                    values ('""" + ingredients_string + """','"""+name_on_order + """')"""
-
-    #st.text(my_insert_stmt)
-    time_to_insert = st.button('Submit Order')
-
-    if time_to_insert:
-        session.sql(my_insert_stmt).collect()
-
-        st.success('Your Smoothie is ordered, '+name_on_order + '!', icon="✅")
+st.write("Streamlit:", streamlit.__version__)
+st.write("Snowflake Connector:", snowflake.connector.__version__)
+st.write("Snowpark:", snowflake.snowpark.__version__)
