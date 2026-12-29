@@ -43,9 +43,16 @@ st.write(
 
 try:
     conn = st.connection(
-        "snowflake",
-        private_key=private_key_der
-    )
+    "smoothie_test",
+    type="snowflake",
+    account=st.secrets["connections"]["snowflake"]["account"],
+    user=st.secrets["connections"]["snowflake"]["user"],
+    private_key=private_key_der,
+    warehouse=st.secrets["connections"]["snowflake"]["warehouse"],
+    database=st.secrets["connections"]["snowflake"]["database"],
+    schema=st.secrets["connections"]["snowflake"]["schema"],
+    role=st.secrets["connections"]["snowflake"]["role"]
+)
     st.success("Obiekt połączenia utworzony")
 
     session = conn.session()
