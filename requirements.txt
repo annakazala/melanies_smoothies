@@ -2,3 +2,4 @@
 streamlit[snowflake]
 cryptography
 requests
+pandas
